@@ -19,7 +19,7 @@ ULONG mbox_recv(ULONG channel, struct MailboxBase * Base)
     volatile ULONG *mbox_read = (ULONG*)(Base->mb_MailBox);
     volatile ULONG *mbox_status = (ULONG*)((ULONG)Base->mb_MailBox + 0x18);
     ULONG response, status;
-    ULONG timer = LE32(*(volatile ULONG*)0xf2003004);
+    ULONG timer = LE32(*(volatile ULONG*)((ULONG)Base->mb_TimerBase + 4));
 
     do
     {
@@ -29,7 +29,7 @@ ULONG mbox_recv(ULONG channel, struct MailboxBase * Base)
             asm volatile("nop");
 
             /* If waiting more than three seconds, return with error */
-            if (LE32(*(volatile ULONG*)0xf2003004) - timer > 3000000)
+            if (LE32(*(volatile ULONG*)((ULONG)Base->mb_TimerBase + 4)) - timer > 3000000)
                 return -1;
         }
         while (status & MBOX_RX_EMPTY);
@@ -39,7 +39,7 @@ ULONG mbox_recv(ULONG channel, struct MailboxBase * Base)
         asm volatile("nop");
 
         /* If waiting more than three seconds, return with error */
-        if (LE32(*(volatile ULONG*)0xf2003004) - timer > 3000000)
+        if (LE32(*(volatile ULONG*)((ULONG)Base->mb_TimerBase + 4)) - timer > 3000000)
             return -1;
     }
     while ((response & MBOX_CHANMASK) != channel);
@@ -52,7 +52,7 @@ void mbox_send(ULONG channel, ULONG data, struct MailboxBase * Base)
     volatile ULONG *mbox_write = (ULONG*)((ULONG)Base->mb_MailBox + 0x20);
     volatile ULONG *mbox_status = (ULONG*)((ULONG)Base->mb_MailBox + 0x18);
     ULONG status;
-    ULONG timer = LE32(*(volatile ULONG*)0xf2003004);
+    ULONG timer = LE32(*(volatile ULONG*)((ULONG)Base->mb_TimerBase + 4));
 
     data &= ~MBOX_CHANMASK;
     data |= channel & MBOX_CHANMASK;
@@ -63,7 +63,7 @@ void mbox_send(ULONG channel, ULONG data, struct MailboxBase * Base)
         asm volatile("nop");
 
         /* If waiting more than three seconds, return with error */
-        if (LE32(*(volatile ULONG*)0xf2003004) - timer > 3000000)
+        if (LE32(*(volatile ULONG*)((ULONG)Base->mb_TimerBase + 4)) - timer > 3000000)
             return;
     }
     while (status & MBOX_TX_FULL);

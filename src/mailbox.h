@@ -21,6 +21,7 @@ struct MailboxBase {
     struct Library          mb_Node;
     struct ExecBase *       mb_ExecBase;
     struct SignalSemaphore  mb_Lock;
+    APTR                    mb_TimerBase;
     APTR                    mb_MailBox;
     APTR                    mb_RequestBase;
     ULONG *                 mb_Request;

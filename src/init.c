@@ -129,6 +129,59 @@ static APTR FindMailbox(APTR DeviceTreeBase)
     return result;
 }
 
+static APTR FindTimer(APTR DeviceTreeBase)
+{
+    APTR result = NULL;
+    APTR key;
+
+    /* VideoCore address of the mailbox, translated to the m68k physical address below */
+    if ((key = DT_OpenKey("/__symbols__")) != NULL)
+    {
+        CONST_STRPTR timer_alias = DT_GetPropValue(DT_FindProperty(key, "system_timer"));
+
+        DT_CloseKey(key);
+
+        if (timer_alias != NULL && (key = DT_OpenKey(timer_alias)) != NULL)
+        {
+            int address_cells = 1;
+            int cpu_address_cells = 1;
+
+            const ULONG *addr = GetPropValueRecursive(key, "#address-cells", DeviceTreeBase);
+            const ULONG *cpu_addr = DT_GetPropValue(DT_FindProperty(DT_OpenKey("/"), "#address-cells"));
+            const ULONG *reg = DT_GetPropValue(DT_FindProperty(key, "reg"));
+            APTR soc = DT_GetParent(key);
+            const ULONG *ranges = (soc != NULL) ? DT_GetPropValue(DT_FindProperty(soc, "ranges")) : NULL;
+
+            if (addr != NULL)
+                address_cells = *addr;
+
+            if (cpu_addr != NULL)
+                cpu_address_cells = *cpu_addr;
+
+            if (reg != NULL && ranges != NULL)
+            {
+                /* ranges is <child-address parent-address size>: the VideoCore side first, then the CPU side */
+                ULONG phys_vc4 = ranges[address_cells - 1];
+                ULONG phys_cpu = ranges[address_cells + cpu_address_cells - 1];
+                int i;
+                BOOL fits = TRUE;
+
+                /* Any non zero word above the lowest one of the CPU address is beyond 4 GB */
+                for (i = 0; i < cpu_address_cells - 1; i++)
+                {
+                    if (ranges[address_cells + i] != 0)
+                        fits = FALSE;
+                }
+
+                if (fits)
+                    result = (APTR)(reg[address_cells - 1] - phys_vc4 + phys_cpu);
+            }
+        }
+    }
+
+    return result;
+}
+
 APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
 {
     struct MailboxBase *MailboxBase = NULL;
@@ -189,10 +242,22 @@ APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
         if (DeviceTreeBase != NULL)
         {
             MailboxBase->mb_MailBox = FindMailbox(DeviceTreeBase);
+            MailboxBase->mb_TimerBase = FindTimer(DeviceTreeBase);
 
+            bug("[mailbox] Pi system timer @ %08lx\n", (ULONG)MailboxBase->mb_TimerBase);
             bug("[mailbox] Pi mailbox @ %08lx\n", (ULONG)MailboxBase->mb_MailBox);
 
             if (MailboxBase->mb_MailBox == NULL)
+            {
+                /* Without the mailbox registers the resource would read from an unmapped address, do not register it */
+                FreeMem(MailboxBase->mb_RequestBase, 512*4);
+                FreeMem(base_pointer, BASE_NEG_SIZE + BASE_POS_SIZE);
+                CloseLibrary((struct Library*)ExpansionBase);
+
+                return NULL;
+            }
+
+            if (MailboxBase->mb_TimerBase == NULL)
             {
                 /* Without the mailbox registers the resource would read from an unmapped address, do not register it */
                 FreeMem(MailboxBase->mb_RequestBase, 512*4);
