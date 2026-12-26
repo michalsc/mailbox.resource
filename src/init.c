@@ -220,14 +220,34 @@ APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
     return MailboxBase;
 }
 
-static void putch(REGARG(UBYTE data, "d0"), REGARG(APTR ignore, "a3"))
+struct PutCharData {
+    int position;
+    char buffer[256];
+};
+
+static void putch(REGARG(UBYTE data, "d0"), REGARG(struct PutCharData* chdata, "a3"))
 {
-    (void)ignore;
-    *(UBYTE*)0xdeadbeef = data;
+    chdata->buffer[chdata->position++] = data;
+    /*
+        Emu68 prints the string up to its NUL. A full buffer is handed over one
+        byte early and terminated, otherwise the output ran past the buffer into
+        whatever followed it on the stack (garbage every 256 characters).
+    */
+    if (data == 0 || chdata->position == sizeof(chdata->buffer) - 1) {
+        chdata->buffer[chdata->position] = 0;
+        *(char**)0xbfff04 = chdata->buffer;
+        chdata->position = 0;
+    }
+
+#if USE_RAWPUTCHAR
+    asm volatile("move.l 4.w, a6; jsr -516(a6)"::"d"(data):"a6");
+#endif
 }
 
 void kprintf(REGARG(const char * msg, "a0"), REGARG(void * args, "a1")) 
 {
     struct ExecBase *SysBase = *(struct ExecBase **)4UL;
-    RawDoFmt(msg, args, (APTR)putch, NULL);
+    struct PutCharData data;
+    data.position = 0;
+    RawDoFmt(msg, args, (APTR)putch, (APTR)&data);
 }
