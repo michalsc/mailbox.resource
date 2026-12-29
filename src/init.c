@@ -4,6 +4,7 @@
 #include <proto/exec.h>
 #include <proto/expansion.h>
 #include <proto/devicetree.h>
+#include <resources/devicetree.h>
 
 #include <libraries/configregs.h>
 #include <libraries/configvars.h>
@@ -11,6 +12,9 @@
 #include <common/compiler.h>
 
 #include "mailbox.h"
+
+/* The buffer for requests, in bytes */
+#define REQUEST_SIZE    (512 * 4)
 
 extern UBYTE rom_end;
 extern const char deviceName[];
@@ -64,7 +68,7 @@ APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
         MailboxBase->mb_Node.lib_Revision = MB_REVISION;
         MailboxBase->mb_Node.lib_IdString = (STRPTR)deviceIdString;
 
-        MailboxBase->mb_RequestBase = AllocMem(512*4, MEMF_FAST);
+        MailboxBase->mb_RequestBase = AllocMem(REQUEST_SIZE, MEMF_FAST);
         MailboxBase->mb_Request = (ULONG *)(((ULONG)MailboxBase->mb_RequestBase + 127) & ~127);
 
         bug("[mailbox] Request buffer @ %08lx\n", (ULONG)MailboxBase->mb_Request);
@@ -76,19 +80,30 @@ APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
         APTR DeviceTreeBase = OpenResource("devicetree.resource");
 
         /* The functions which translate addresses came with version 2 */
-        if (DeviceTreeBase != NULL && ((struct Library *)DeviceTreeBase)->lib_Version >= 2)
+        if (MailboxBase->mb_RequestBase != NULL &&
+            DeviceTreeBase != NULL && ((struct Library *)DeviceTreeBase)->lib_Version >= 2)
         {
+            APTR mailbox = DT_FindKeyByCompatible(NULL, "brcm,bcm2835-mbox");
+            struct DTDMARange range;
+
             /* On an error the address stays NULL */
-            DT_GetRegAddress(DT_FindKeyByCompatible(NULL, "brcm,bcm2835-mbox"), 0, &MailboxBase->mb_MailBox, NULL);
+            DT_GetRegAddress(mailbox, 0, &MailboxBase->mb_MailBox, NULL);
             DT_GetRegAddress(DT_FindKeyByCompatible(NULL, "brcm,bcm2835-system-timer"), 0, &MailboxBase->mb_TimerBase, NULL);
 
             bug("[mailbox] Pi system timer @ %08lx\n", (ULONG)MailboxBase->mb_TimerBase);
             bug("[mailbox] Pi mailbox @ %08lx\n", (ULONG)MailboxBase->mb_MailBox);
 
-            if (MailboxBase->mb_MailBox == NULL || MailboxBase->mb_TimerBase == NULL)
+            /*
+                Without the registers the resource would read from an unmapped address, do not register it. The same for a
+                buffer that the firmware does not reach by DMA: on BCM2711 it reaches only the first GB. The offset of the
+                range is not needed, it only chooses how VideoCore caches the memory.
+            */
+            if (MailboxBase->mb_MailBox == NULL || MailboxBase->mb_TimerBase == NULL ||
+                DT_FindDMARange(mailbox, MailboxBase->mb_RequestBase, REQUEST_SIZE, 32, &range) != DTERR_OK)
             {
-                /* Without the registers the resource would read from an unmapped address, do not register it */
-                FreeMem(MailboxBase->mb_RequestBase, 512*4);
+                bug("[mailbox] No registers, or the firmware does not reach the request buffer\n");
+
+                FreeMem(MailboxBase->mb_RequestBase, REQUEST_SIZE);
                 FreeMem(base_pointer, BASE_NEG_SIZE + BASE_POS_SIZE);
                 CloseLibrary((struct Library*)ExpansionBase);
 
@@ -103,7 +118,8 @@ APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
         }
         else
         {
-            FreeMem(MailboxBase->mb_RequestBase, 512*4);
+            if (MailboxBase->mb_RequestBase != NULL)
+                FreeMem(MailboxBase->mb_RequestBase, REQUEST_SIZE);
             FreeMem(base_pointer, BASE_NEG_SIZE + BASE_POS_SIZE);
             MailboxBase = NULL;
         }

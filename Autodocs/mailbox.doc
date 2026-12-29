@@ -50,6 +50,8 @@ mailbox.resource/MB_StringCommand
 	                  reply with one.
 	                  The resource needs devicetree.resource 2.0 and an
 	                  Emu68 that sets "guest-ranges" in its device tree.
+	                  It does not start if the firmware cannot reach its
+	                  buffer for requests.
 
    VERSION AND REVISION
 	lib_Version and lib_Revision of the resource. In 1.1 they were left as
