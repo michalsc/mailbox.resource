@@ -59,11 +59,15 @@ The tags for the pins on the firmware's expander, `0x00030041` and `0x00038041`,
 
 ### The calls for one value
 
-`MB_GetClockRate()`, `MB_SetClockRate()`, `MB_GetClockState()`, `MB_SetClockState()`, `MB_GetPowerState()`,
-`MB_SetPowerState()`, `MB_GetGPIOState()` and `MB_SetGPIOState()` build the message for you, make these checks and return the
-value, or `MB_FAILED` (`resources/mailbox.h`).
+`MB_GetClockRate()`, `MB_GetConfiguredClockRate()`, `MB_GetMaxClockRate()`, `MB_SetClockRate()`, `MB_GetClockState()`,
+`MB_SetClockState()`, `MB_GetPowerState()`, `MB_SetPowerState()`, `MB_GetGPIOState()` and `MB_SetGPIOState()` build the
+message for you, make these checks and return the value, or `MB_FAILED` (`resources/mailbox.h`).
 
-Before 1.3 they return `MB_FAILED` only when the mailbox did not answer within 3 s.
+* Before 1.3 they return `MB_FAILED` only when the mailbox did not answer within 3 s.
+* `MB_GetMaxClockRate()` and `MB_GetConfiguredClockRate()` do not exist before 1.3: check the version first, as for the lock
+  calls below.
+* `MB_GetConfiguredClockRate()` returns the rate a clock is set to, `MB_GetClockRate()` the one the firmware measures. That
+  one is slightly off, and on a Raspberry Pi 5 it is wrong for several clocks.
 
 ### MB_RawCommand() with nested commands
 

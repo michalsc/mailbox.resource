@@ -18,4 +18,6 @@ ULONG MB_GetGPIOState(ULONG gpio) (D0)
 ULONG MB_SetGPIOState(ULONG gpio, ULONG state) (D0,D1)
 VOID MB_ObtainLock() ()
 VOID MB_ReleaseLock() ()
+ULONG MB_GetMaxClockRate(ULONG clock_id) (D0)
+ULONG MB_GetConfiguredClockRate(ULONG clock_id) (D0)
 ==end

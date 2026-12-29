@@ -14,7 +14,7 @@
 #endif
 
 #ifndef MB_REVISION
-#define MB_REVISION     2
+#define MB_REVISION     3
 #endif
 
 struct MailboxBase {
@@ -27,7 +27,7 @@ struct MailboxBase {
     ULONG *                 mb_Request;
 };
 
-#define NUMBER_OF_FUNCTIONS 12
+#define NUMBER_OF_FUNCTIONS 14
 #define BASE_NEG_SIZE (NUMBER_OF_FUNCTIONS * 6)
 #define BASE_POS_SIZE ((sizeof(struct MailboxBase)))
 
@@ -60,6 +60,8 @@ ULONG L_GetGPIOState(REGARG(ULONG gpio, "d0"), REGARG(struct MailboxBase *MBBase
 ULONG L_SetGPIOState(REGARG(ULONG gpio, "d0"), REGARG(ULONG state, "d1"), REGARG(struct MailboxBase *MBBase, "a6"));
 VOID L_ObtainLock(REGARG(struct MailboxBase *MBBase, "a6"));
 VOID L_ReleaseLock(REGARG(struct MailboxBase *MBBase, "a6"));
+ULONG L_GetMaxClockRate(REGARG(ULONG clock_id, "d0"), REGARG(struct MailboxBase *MBBase, "a6"));
+ULONG L_GetConfiguredClockRate(REGARG(ULONG clock_id, "d0"), REGARG(struct MailboxBase *MBBase, "a6"));
 
 
 
