@@ -33,7 +33,8 @@ add_executable(mailbox.resource
 
 bin_to_header(mailbox.resource)
 
-target_compile_options(mailbox.resource PRIVATE -Os -m68040 -msmall-code -fomit-frame-pointer)
+# Without the last option gcc makes calls of memset() and memcpy() from loops. The resource does not have these functions
+target_compile_options(mailbox.resource PRIVATE -Os -m68040 -msmall-code -fomit-frame-pointer -fno-tree-loop-distribute-patterns)
 # One place for the version: project(), above. The id string, lib_Version and lib_Revision all come from it
 target_compile_definitions(mailbox.resource PRIVATE
     VERSION_STRING="${VERSTRING}"

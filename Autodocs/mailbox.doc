@@ -569,8 +569,8 @@ mailbox.resource/MB_StringCommand
 	MB_StringCommand -- send a vcgencmd-style text command
 
    SYNOPSIS
-	length = MB_StringCommand( command, reply, reply_capacity )
-	d0                         a0       a1     d0
+	error = MB_StringCommand( command, reply, reply_capacity )
+	d0                        a0       a1     d0
 
 	ULONG MB_StringCommand(STRPTR, STRPTR, ULONG);
 
@@ -582,16 +582,18 @@ mailbox.resource/MB_StringCommand
 
    INPUTS
 	command         A null-terminated ASCII command string, e.g.
-	                "measure_temp". May not exceed 1023 characters.
+	                "measure_temp". May not be empty or exceed 1023
+	                characters.
 	reply           A buffer to receive the reply text, or NULL to discard
 	                it.
-	reply_capacity  The size in bytes of the reply buffer. The reply is
-	                truncated to whichever is smaller: this value or 1024.
+	reply_capacity  The size in bytes of the reply buffer. A reply that
+	                does not fit into it, or into 1024 bytes, is cut off.
+	                It always ends with a null character.
 
    RESULTS
-	length          The reply length reported by the firmware, or -1 on a
-	                mailbox transport error or an oversized command
-	                string.
+	error           The error code of the firmware, 0 if it carried out the
+	                command, or -1 on a mailbox transport error or an
+	                empty or oversized command string.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -612,6 +614,11 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	Prior to V1.3 the command was sent without its closing null character.
+	If the command or reply before was longer, the rest of its text
+	followed. A reply that was cut off had no closing null character
+	either.
 
    SEE ALSO
 	mailbox.resource/MB_RawCommand()
