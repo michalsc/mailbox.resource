@@ -75,8 +75,8 @@ mailbox.resource/MB_StringCommand
 	                3 ARM, 4 CORE, 5 V3D (the firmware documents the others).
 
    RESULTS
-	rate            The clock's configured rate in Hz, or -1 on a mailbox
-	                transport error.
+	rate            The clock's configured rate in Hz, or -1 if the
+	                firmware did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -95,6 +95,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
 
    SEE ALSO
 	mailbox.resource/MB_SetClockRate()
@@ -119,8 +122,8 @@ mailbox.resource/MB_StringCommand
 	                3 ARM, 4 CORE, 5 V3D.
 
    RESULTS
-	state           Bit 0 set if the clock exists and is on, or -1 on a
-	                mailbox transport error.
+	state           Bit 0 set if the clock exists and is on, or -1 if the
+	                firmware did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -139,6 +142,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
 
    SEE ALSO
 	mailbox.resource/MB_SetClockState()
@@ -166,7 +172,8 @@ mailbox.resource/MB_StringCommand
 	                LED.
 
    RESULTS
-	state           The pin's state, or -1 on a mailbox transport error.
+	state           The pin's state, or -1 if the firmware did not answer
+	                or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -185,6 +192,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
 
    SEE ALSO
 	mailbox.resource/MB_SetGPIOState()
@@ -209,8 +219,8 @@ mailbox.resource/MB_StringCommand
 	                3 USB host controller (the firmware documents the others).
 
    RESULTS
-	state           Bit 0 set if the device is on, or -1 on a mailbox
-	                transport error.
+	state           Bit 0 set if the device is on, or -1 if the firmware
+	                did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -229,6 +239,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
 
    SEE ALSO
 	mailbox.resource/MB_SetPowerState()
@@ -404,8 +417,8 @@ mailbox.resource/MB_StringCommand
 	speed           The desired rate in Hz.
 
    RESULTS
-	rate            The rate actually applied by the firmware, or -1 on a
-	                mailbox transport error.
+	rate            The rate actually applied by the firmware, or -1 if the
+	                firmware did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -424,6 +437,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned speed in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetClockRate()
@@ -449,8 +465,8 @@ mailbox.resource/MB_StringCommand
 	state           Bit 0: 1 to turn the clock on, 0 to turn it off.
 
    RESULTS
-	state           The state actually applied, or -1 on a mailbox
-	                transport error.
+	state           The state actually applied, or -1 if the firmware did
+	                not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -469,6 +485,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned state in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetClockState()
@@ -494,8 +513,8 @@ mailbox.resource/MB_StringCommand
 	state           The pin state to set.
 
    RESULTS
-	state           The state actually applied, or -1 on a mailbox
-	                transport error.
+	state           The state actually applied, or -1 if the firmware did
+	                not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -514,6 +533,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned state in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetGPIOState()
@@ -539,8 +561,8 @@ mailbox.resource/MB_StringCommand
 	state           Bit 0: 1 to power on, 0 to power off.
 
    RESULTS
-	state           The state actually applied, or -1 on a mailbox
-	                transport error.
+	state           The state actually applied, or -1 if the firmware did
+	                not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -559,6 +581,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned state in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetPowerState()
@@ -592,8 +617,8 @@ mailbox.resource/MB_StringCommand
 
    RESULTS
 	error           The error code of the firmware, 0 if it carried out the
-	                command, or -1 on a mailbox transport error or an
-	                empty or oversized command string.
+	                command, or -1 if it did not answer or did not take
+	                the request, or if the command is empty or too long.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -614,6 +639,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
 
 	Prior to V1.3 the command was sent without its closing null character.
 	If the command or reply before was longer, the rest of its text

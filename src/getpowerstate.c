@@ -28,7 +28,7 @@ ULONG L_GetPowerState(REGARG(ULONG id, "d0"), REGARG(struct MailboxBase *MBBase,
     ULONG resp = mbox_recv(8, MBBase);
     CachePostDMA(FBReq, &len, 0);
 
-    if (resp == 0xffffffff)
+    if (!mbox_answered(resp, FBReq))
         retval = -1;
     else
         retval = LE32(FBReq[6]);

@@ -33,6 +33,8 @@ struct MailboxBase {
 
 void mbox_send(ULONG channel, ULONG data, struct MailboxBase * Base);
 ULONG mbox_recv(ULONG channel, struct MailboxBase * Base);
+BOOL mbox_answered(ULONG response, const ULONG *FBReq);
+BOOL mbox_answered_gpio(ULONG response, const ULONG *FBReq);
 
 static inline ULONG LE32(ULONG x) { return __builtin_bswap32(x); }
 

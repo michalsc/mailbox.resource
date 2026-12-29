@@ -1,4 +1,5 @@
 #include <exec/types.h>
+#include <resources/mailbox.h>
 
 #include "mailbox.h"
 
@@ -70,4 +71,24 @@ void mbox_send(ULONG channel, ULONG data, struct MailboxBase * Base)
 
     asm volatile("nop");
     *mbox_write = LE32(data);
+}
+
+/*
+    TRUE if the firmware took the message in FBReq and answered its tag. "response" is what mbox_recv() returned.
+
+    The firmware skips a tag it does not know: it answers the message with success and leaves the tag as it was sent. The
+    value in it is then the one of the caller, and a clock that was asked to run would look like one that does.
+*/
+BOOL mbox_answered(ULONG response, const ULONG *FBReq)
+{
+    return response != MB_FAILED && LE32(FBReq[1]) == MB_SUCCESS && (LE32(FBReq[4]) & MB_TAG_ANSWERED) != 0;
+}
+
+/*
+    The same for a tag of the pins on the firmware's expander. The firmware answers 0 in place of the pin's number, and
+    does not set the bit for the tag that sets a pin.
+*/
+BOOL mbox_answered_gpio(ULONG response, const ULONG *FBReq)
+{
+    return response != MB_FAILED && LE32(FBReq[1]) == MB_SUCCESS && FBReq[5] == 0;
 }

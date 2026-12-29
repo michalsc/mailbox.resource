@@ -50,6 +50,21 @@ MB_RawCommand(cmd);     /* cmd[0] is 0xffffffff if it failed or timed out */
 
 `cmd[0]` is `0xffffffff` when the call failed: the mailbox did not answer within 3 s, or the message is longer than 480 longwords.
 
+A message that came back is not yet an answer. `cmd[1]` is `0x80000000` when the firmware took the message, and it sets bit
+31 of a tag's request code (`cmd[4]` here) when it answered that tag. It skips a tag it does not know: the value is then the
+one you sent.
+
+The tags for the pins on the firmware's expander, `0x00030041` and `0x00038041`, are an exception. There the firmware writes
+0 over the pin's number (`cmd[5]`) when it answered, and it does not set bit 31 for the one that sets a pin.
+
+### The calls for one value
+
+`MB_GetClockRate()`, `MB_SetClockRate()`, `MB_GetClockState()`, `MB_SetClockState()`, `MB_GetPowerState()`,
+`MB_SetPowerState()`, `MB_GetGPIOState()` and `MB_SetGPIOState()` build the message for you, make these checks and return the
+value, or `MB_FAILED` (`resources/mailbox.h`).
+
+Before 1.3 they return `MB_FAILED` only when the mailbox did not answer within 3 s.
+
 ### MB_RawCommand() with nested commands
 
 A message can carry several tags one after the other. They are sent together, in one round trip to the mailbox, and no other

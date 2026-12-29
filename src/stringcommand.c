@@ -57,7 +57,7 @@ ULONG L_StringCommand(REGARG(STRPTR command, "a0"), REGARG(STRPTR reply, "a1"), 
         reply[room - 1] = 0;
     }
 
-    if (resp == 0xffffffff)
+    if (!mbox_answered(resp, FBReq))
         retval = -1;
     else
         retval = LE32(FBReq[5]);

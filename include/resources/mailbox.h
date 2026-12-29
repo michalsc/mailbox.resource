@@ -15,7 +15,7 @@
 
 #define MAILBOXNAME "mailbox.resource"
 
-/* What the calls give back when the firmware does not answer within three seconds (V1.1) */
+/* What the calls give back when the firmware does not answer within three seconds (V1.1), or does not take the request (V1.3) */
 #define MB_FAILED               ((ULONG)0xffffffff)
 
 /* MB_RawCommand(): the buffer holds at most this many longwords, command[0] being its size in bytes */
@@ -25,6 +25,9 @@
 #define MB_REQUEST              (0x00000000)
 #define MB_SUCCESS              (0x80000000)
 #define MB_ERROR_PARSING        (0x80000001)
+
+/* The third longword of a tag, after its id and the size of its value: the firmware sets this bit when it answers the tag */
+#define MB_TAG_ANSWERED         (0x80000000)
 
 /* Clocks, for MB_GetClockRate(), MB_SetClockRate(), MB_GetClockState(), MB_SetClockState() */
 #define MB_CLOCK_EMMC           (0x01)
