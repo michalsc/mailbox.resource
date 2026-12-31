@@ -3,7 +3,9 @@ TABLE OF CONTENTS
 mailbox.resource/--background--
 mailbox.resource/MB_GetClockRate
 mailbox.resource/MB_GetClockState
+mailbox.resource/MB_GetConfiguredClockRate
 mailbox.resource/MB_GetGPIOState
+mailbox.resource/MB_GetMaxClockRate
 mailbox.resource/MB_GetPowerState
 mailbox.resource/MB_ObtainLock
 mailbox.resource/MB_RawCommand
@@ -40,6 +42,16 @@ mailbox.resource/MB_StringCommand
 	                  calls). No call added.
 	1.2   2026-10-17  MB_ObtainLock and MB_ReleaseLock added. No other call
 	                  changed.
+	1.3   2026-12-29  MB_GetConfiguredClockRate and MB_GetMaxClockRate
+	                  added. Every call but MB_RawCommand also reports a
+	                  request that the firmware did not take (see the
+	                  calls). MB_StringCommand sends the closing null
+	                  character of the command, and always ends the
+	                  reply with one.
+	                  The resource needs devicetree.resource 2.0 and an
+	                  Emu68 that sets "guest-ranges" in its device tree.
+	                  It does not start if the firmware cannot reach its
+	                  buffer for requests.
 
    VERSION AND REVISION
 	lib_Version and lib_Revision of the resource. In 1.1 they were left as
@@ -48,9 +60,10 @@ mailbox.resource/MB_StringCommand
 	From 1.2 the id string, lib_Version and lib_Revision all come from the
 	version of the project (1.2 gives lib_Version 1 and lib_Revision 2).
 
-	A program that needs the lock calls (V1.2) tests lib_Revision >= 2. It
-	cannot tell 1.0 from 1.1 by lib_Revision, and nothing depends on it:
-	no call exists in one and not in the other.
+	A program that needs the lock calls (V1.2) tests lib_Revision >= 2, one
+	that needs MB_GetConfiguredClockRate() or MB_GetMaxClockRate() (V1.3)
+	tests lib_Revision >= 3. It cannot tell 1.0 from 1.1 by lib_Revision, and
+	nothing depends on it: no call exists in one and not in the other.
 
    SEE ALSO
 	exec.library/OpenResource()
@@ -58,7 +71,7 @@ mailbox.resource/MB_StringCommand
 mailbox.resource/MB_GetClockRate             mailbox.resource/MB_GetClockRate
 
    NAME
-	MB_GetClockRate -- read a clock's configured rate
+	MB_GetClockRate -- read a clock's measured rate
 
    SYNOPSIS
 	rate = MB_GetClockRate( clock_id )
@@ -67,16 +80,16 @@ mailbox.resource/MB_StringCommand
 	ULONG MB_GetClockRate(ULONG);
 
    FUNCTION
-	Reads the configured rate of a VideoCore-managed clock, using
-	property tag GET_CLOCK_RATE (0x00030002).
+	Reads the rate of a VideoCore-managed clock as the firmware measures
+	it, using property tag GET_CLOCK_MEASURED (0x00030047).
 
    INPUTS
 	clock_id        The clock to query, by the firmware's id: 1 EMMC, 2 UART,
 	                3 ARM, 4 CORE, 5 V3D (the firmware documents the others).
 
    RESULTS
-	rate            The clock's configured rate in Hz, or -1 on a mailbox
-	                transport error.
+	rate            The clock's measured rate in Hz, or -1 if the
+	                firmware did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -96,7 +109,20 @@ mailbox.resource/MB_StringCommand
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
 
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
+
+	The measured rate is slightly off the configured one, for example
+	250000496 Hz for a clock set to 250000000 Hz. A divider that is
+	calculated from it can differ from the one for the configured rate.
+	On a Raspberry Pi 5 the measured rate is wrong for several clocks.
+	MB_GetConfiguredClockRate() (V1.3) returns the configured rate.
+
+	Prior to V1.3 this text said that the call returns the configured
+	rate. It has always returned the measured one.
+
    SEE ALSO
+	mailbox.resource/MB_GetConfiguredClockRate(),
 	mailbox.resource/MB_SetClockRate()
 
 mailbox.resource/MB_GetClockState           mailbox.resource/MB_GetClockState
@@ -119,8 +145,8 @@ mailbox.resource/MB_StringCommand
 	                3 ARM, 4 CORE, 5 V3D.
 
    RESULTS
-	state           Bit 0 set if the clock exists and is on, or -1 on a
-	                mailbox transport error.
+	state           Bit 0 set if the clock exists and is on, or -1 if the
+	                firmware did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -140,8 +166,62 @@ mailbox.resource/MB_StringCommand
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
 
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
+
    SEE ALSO
 	mailbox.resource/MB_SetClockState()
+
+mailbox.resource/MB_GetConfiguredClockRate mailbox.resource/MB_GetConfiguredClockRate
+
+   NAME
+	MB_GetConfiguredClockRate -- read the rate a clock is set to (V1.3)
+
+   SYNOPSIS
+	rate = MB_GetConfiguredClockRate( clock_id )
+	d0                                d0
+
+	ULONG MB_GetConfiguredClockRate(ULONG);
+
+   FUNCTION
+	Reads the configured rate of a VideoCore-managed clock, using
+	property tag GET_CLOCK_RATE (0x00030002).
+
+   INPUTS
+	clock_id        The clock to query, by the firmware's id: 1 EMMC, 2 UART,
+	                3 ARM, 4 CORE, 5 V3D (the firmware documents the others).
+
+   RESULTS
+	rate            The clock's configured rate in Hz, or -1 if the
+	                firmware did not answer within three seconds or did not
+	                take the request.
+
+   EXAMPLES
+	#include <exec/libraries.h>
+	#include <proto/exec.h>
+	#include <proto/dos.h>
+	#include <proto/mailbox.h>
+	#include <resources/mailbox.h>
+
+	APTR MailboxBase = OpenResource("mailbox.resource");
+	struct Library *lib = (struct Library *)MailboxBase;
+	if (lib && (lib->lib_Version > 1 ||
+	            (lib->lib_Version == 1 && lib->lib_Revision >= 3)))
+	{
+	    ULONG rate = MB_GetConfiguredClockRate(MB_CLOCK_UART);
+	    if (rate != MB_FAILED)
+	        Printf("UART clock: %lu Hz\n", rate);
+	}
+
+   NOTE
+	The call exists from version 1.3 of the resource. On an older one
+	the vector is not there and the call would jump into nothing:
+	check lib_Version and lib_Revision of the resource first.
+
+   SEE ALSO
+	mailbox.resource/MB_GetClockRate(),
+	mailbox.resource/MB_GetMaxClockRate(),
+	mailbox.resource/MB_SetClockRate()
 
 mailbox.resource/MB_GetGPIOState             mailbox.resource/MB_GetGPIOState
 
@@ -166,7 +246,8 @@ mailbox.resource/MB_StringCommand
 	                LED.
 
    RESULTS
-	state           The pin's state, or -1 on a mailbox transport error.
+	state           The pin's state, or -1 if the firmware did not answer
+	                or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -186,8 +267,60 @@ mailbox.resource/MB_StringCommand
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
 
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
+
    SEE ALSO
 	mailbox.resource/MB_SetGPIOState()
+
+mailbox.resource/MB_GetMaxClockRate       mailbox.resource/MB_GetMaxClockRate
+
+   NAME
+	MB_GetMaxClockRate -- read the highest rate a clock can have (V1.3)
+
+   SYNOPSIS
+	rate = MB_GetMaxClockRate( clock_id )
+	d0                         d0
+
+	ULONG MB_GetMaxClockRate(ULONG);
+
+   FUNCTION
+	Reads the highest rate the firmware allows for a VideoCore-managed
+	clock, using property tag GET_MAX_CLOCK_RATE (0x00030004). A driver
+	gives it to MB_SetClockRate() to run its hardware at full speed.
+
+   INPUTS
+	clock_id        The clock to query, by the firmware's id: 1 EMMC, 2 UART,
+	                3 ARM, 4 CORE, 5 V3D, 11 HEVC.
+
+   RESULTS
+	rate            The highest rate in Hz, or -1 if the firmware did not
+	                answer within three seconds or did not take the request.
+
+   EXAMPLES
+	#include <exec/libraries.h>
+	#include <proto/exec.h>
+	#include <proto/mailbox.h>
+	#include <resources/mailbox.h>
+
+	APTR MailboxBase = OpenResource("mailbox.resource");
+	struct Library *lib = (struct Library *)MailboxBase;
+	if (lib && (lib->lib_Version > 1 ||
+	            (lib->lib_Version == 1 && lib->lib_Revision >= 3)))
+	{
+	    ULONG rate = MB_GetMaxClockRate(MB_CLOCK_HEVC);
+	    if (rate != MB_FAILED)
+	        MB_SetClockRate(MB_CLOCK_HEVC, rate);
+	}
+
+   NOTE
+	The call exists from version 1.3 of the resource. On an older one
+	the vector is not there and the call would jump into nothing:
+	check lib_Version and lib_Revision of the resource first.
+
+   SEE ALSO
+	mailbox.resource/MB_GetConfiguredClockRate(),
+	mailbox.resource/MB_SetClockRate()
 
 mailbox.resource/MB_GetPowerState           mailbox.resource/MB_GetPowerState
 
@@ -209,8 +342,8 @@ mailbox.resource/MB_StringCommand
 	                3 USB host controller (the firmware documents the others).
 
    RESULTS
-	state           Bit 0 set if the device is on, or -1 on a mailbox
-	                transport error.
+	state           Bit 0 set if the device is on, or -1 if the firmware
+	                did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -229,6 +362,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
 
    SEE ALSO
 	mailbox.resource/MB_SetPowerState()
@@ -404,8 +540,8 @@ mailbox.resource/MB_StringCommand
 	speed           The desired rate in Hz.
 
    RESULTS
-	rate            The rate actually applied by the firmware, or -1 on a
-	                mailbox transport error.
+	rate            The rate actually applied by the firmware, or -1 if the
+	                firmware did not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -424,6 +560,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned speed in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetClockRate()
@@ -449,8 +588,8 @@ mailbox.resource/MB_StringCommand
 	state           Bit 0: 1 to turn the clock on, 0 to turn it off.
 
    RESULTS
-	state           The state actually applied, or -1 on a mailbox
-	                transport error.
+	state           The state actually applied, or -1 if the firmware did
+	                not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -469,6 +608,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned state in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetClockState()
@@ -494,8 +636,8 @@ mailbox.resource/MB_StringCommand
 	state           The pin state to set.
 
    RESULTS
-	state           The state actually applied, or -1 on a mailbox
-	                transport error.
+	state           The state actually applied, or -1 if the firmware did
+	                not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -514,6 +656,9 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned state in this case.
 
    SEE ALSO
 	mailbox.resource/MB_GetGPIOState()
@@ -539,8 +684,8 @@ mailbox.resource/MB_StringCommand
 	state           Bit 0: 1 to power on, 0 to power off.
 
    RESULTS
-	state           The state actually applied, or -1 on a mailbox
-	                transport error.
+	state           The state actually applied, or -1 if the firmware did
+	                not answer or did not take the request.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -560,6 +705,9 @@ mailbox.resource/MB_StringCommand
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
 
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned state in this case.
+
    SEE ALSO
 	mailbox.resource/MB_GetPowerState()
 
@@ -569,8 +717,8 @@ mailbox.resource/MB_StringCommand
 	MB_StringCommand -- send a vcgencmd-style text command
 
    SYNOPSIS
-	length = MB_StringCommand( command, reply, reply_capacity )
-	d0                         a0       a1     d0
+	error = MB_StringCommand( command, reply, reply_capacity )
+	d0                        a0       a1     d0
 
 	ULONG MB_StringCommand(STRPTR, STRPTR, ULONG);
 
@@ -582,16 +730,18 @@ mailbox.resource/MB_StringCommand
 
    INPUTS
 	command         A null-terminated ASCII command string, e.g.
-	                "measure_temp". May not exceed 1023 characters.
+	                "measure_temp". May not be empty or exceed 1023
+	                characters.
 	reply           A buffer to receive the reply text, or NULL to discard
 	                it.
-	reply_capacity  The size in bytes of the reply buffer. The reply is
-	                truncated to whichever is smaller: this value or 1024.
+	reply_capacity  The size in bytes of the reply buffer. A reply that
+	                does not fit into it, or into 1024 bytes, is cut off.
+	                It always ends with a null character.
 
    RESULTS
-	length          The reply length reported by the firmware, or -1 on a
-	                mailbox transport error or an oversized command
-	                string.
+	error           The error code of the firmware, 0 if it carried out the
+	                command, or -1 if it did not answer or did not take
+	                the request, or if the command is empty or too long.
 
    EXAMPLES
 	#include <proto/exec.h>
@@ -612,6 +762,14 @@ mailbox.resource/MB_StringCommand
 	the firmware and returns -1. Prior to V1.1 it had no time limit and no
 	way to report a failure: a mailbox that did not answer stopped the task
 	for good.
+
+	As of V1.3 it also returns -1 when the firmware refuses the request or
+	does not know it. Prior to V1.3 it returned 0 in this case.
+
+	Prior to V1.3 the command was sent without its closing null character.
+	If the command or reply before was longer, the rest of its text
+	followed. A reply that was cut off had no closing null character
+	either.
 
    SEE ALSO
 	mailbox.resource/MB_RawCommand()

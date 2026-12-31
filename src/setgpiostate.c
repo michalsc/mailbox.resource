@@ -28,7 +28,7 @@ ULONG L_SetGPIOState(REGARG(ULONG gpio, "d0"), REGARG(ULONG state, "d1"), REGARG
     ULONG resp = mbox_recv(8, MBBase);
     CachePostDMA(FBReq, &len, 0);
 
-    if (resp == 0xffffffff)
+    if (!mbox_answered_gpio(resp, FBReq))
         retval = -1;
     else
         retval = LE32(FBReq[6]);

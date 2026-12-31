@@ -29,7 +29,7 @@ ULONG L_SetClockRate(REGARG(ULONG clock_id, "d0"), REGARG(ULONG speed, "d1"), RE
     ULONG resp = mbox_recv(8, MBBase);
     CachePostDMA(FBReq, &len, 0);
 
-    if (resp == 0xffffffff)
+    if (!mbox_answered(resp, FBReq))
         retval = -1;
     else
         retval = LE32(FBReq[6]);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(mailbox VERSION 1.2.0)
+project(mailbox VERSION 1.3.0)
 
 if(NOT TARGET devicetree)
     add_subdirectory(devicetree.resource EXCLUDE_FROM_ALL)
@@ -12,6 +12,9 @@ include(cmake/sfdc.cmake)
 
 get_verstring(VERSTRING)
 sfdc(sfd/mailbox_lib.sfd)
+
+# Beside the generated headers, for a project that links with "mailbox"
+configure_file(include/resources/mailbox.h include/resources/mailbox.h COPYONLY)
 
 add_executable(mailbox.resource
     src/main.c
@@ -28,12 +31,15 @@ add_executable(mailbox.resource
     src/setgpiostate.c
     src/obtainlock.c
     src/releaselock.c
+    src/getmaxclockrate.c
+    src/getconfiguredclockrate.c
     src/mbox.c
 )
 
 bin_to_header(mailbox.resource)
 
-target_compile_options(mailbox.resource PRIVATE -Os -m68040 -msmall-code -fomit-frame-pointer)
+# Without the last option gcc makes calls of memset() and memcpy() from loops. The resource does not have these functions
+target_compile_options(mailbox.resource PRIVATE -Os -m68040 -msmall-code -fomit-frame-pointer -fno-tree-loop-distribute-patterns)
 # One place for the version: project(), above. The id string, lib_Version and lib_Revision all come from it
 target_compile_definitions(mailbox.resource PRIVATE
     VERSION_STRING="${VERSTRING}"
@@ -49,6 +55,5 @@ set_target_properties(mailbox.resource PROPERTIES LINK_DEPENDS ${CMAKE_CURRENT_S
 # no install for devicetree.resource itself, it goes to ROM
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/sfd DESTINATION Developer)
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/Autodocs DESTINATION Developer)
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/resources DESTINATION Developer/include)
 install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/FD DESTINATION Developer)
 install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/include DESTINATION Developer)

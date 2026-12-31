@@ -16,7 +16,7 @@ ULONG L_GetClockRate(REGARG(ULONG clock_id, "d0"), REGARG(struct MailboxBase *MB
 
     FBReq[0] = LE32(4*8);       // Length
     FBReq[1] = 0;               // Request
-    FBReq[2] = LE32(0x00030047);// GetClockRate
+    FBReq[2] = LE32(0x00030047);// GetMeasuredClockRate
     FBReq[3] = LE32(8);
     FBReq[4] = 0;
     FBReq[5] = LE32(clock_id);
@@ -28,7 +28,7 @@ ULONG L_GetClockRate(REGARG(ULONG clock_id, "d0"), REGARG(struct MailboxBase *MB
     ULONG resp = mbox_recv(8, MBBase);
     CachePostDMA(FBReq, &len, 0);
 
-    if (resp == 0xffffffff)
+    if (!mbox_answered(resp, FBReq))
         retval = -1;
     else
         retval = LE32(FBReq[6]);

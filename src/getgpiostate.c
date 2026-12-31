@@ -28,7 +28,7 @@ ULONG L_GetGPIOState(REGARG(ULONG gpio, "d0"), REGARG(struct MailboxBase *MBBase
     ULONG resp = mbox_recv(8, MBBase);
     CachePostDMA(FBReq, &len, 0);
 
-    if (resp == 0xffffffff)
+    if (!mbox_answered_gpio(resp, FBReq))
         retval = -1;
     else
         retval = LE32(FBReq[6]);
